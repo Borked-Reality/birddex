@@ -1,0 +1,44 @@
+/* Small things both apps draw with. Expects birds.js (window.Birds) and a 600x600 #hud. */
+import { ear } from "./engine.js";
+export const $ = id => document.getElementById(id);
+export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+export const now = () => Math.floor(Date.now() / 1000);
+export const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+export const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+export const ago = t => { const s = Math.max(0, now() - t); return s < 8 ? "now" : s < 60 ? s - s % 10 + "s ago" : s < 3600 ? Math.floor(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : Math.floor(s / 86400) + "d ago"; };
+export const day = t => new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+export const khz = hz => (hz / 1000).toFixed(1) + " kHz";
+/* The drawing shows until the photo loads, and stays if there is none. */
+export const pic = (sci, name, size, found = true) => Birds.svg(name, size, found) + `<img class="${found ? "" : "lost"}" src="${esc(Birds.photo(sci))}" alt="" onerror="this.remove()">`;
+export const say = (art, h, p) => `<div class="idle">${art}<h1>${esc(h)}</h1><p>${esc(p)}</p></div>`;
+export const progress = () => `<div class="idle load"><h1>${esc(ear.load.text)}…</h1><div class="bar"><u style="width:${Math.round(ear.load.part * 100)}%"></u></div><p>${esc(ear.load.detail) || "&nbsp;"}</p></div>`;
+
+/* The live picture on a canvas with id "scope", about 20 times a second, with a bracket and name where birds were. */
+export function drawScope(color, axis) {
+  const c = $("scope"), s = ear.scope;
+  if (!c || !s) return;
+  const g = c.getContext("2d"), W = c.width, H = c.height, top = 26, left = axis ? 34 : 0;
+  g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+  s.draw(g, left, top, W - left, H - top);
+  g.font = "600 18px Figtree,sans-serif"; g.textBaseline = "alphabetic";
+  if (axis) {
+    g.fillStyle = "#8fb3b8"; g.strokeStyle = "rgba(143,179,184,.3)"; g.lineWidth = 1;
+    for (const k of [2, 4, 6, 8]) { const y = Math.round(H - (k - 1) / 9 * (H - top)) + .5; g.fillText(k, 6, y + 6); g.beginPath(); g.moveTo(left - 6, y); g.lineTo(W, y); g.stroke(); }
+  }
+  let free = -9;
+  for (const m of ear.marks) {
+    const a = left + Math.max(0, s.place(m.from)) * (W - left), b = left + Math.min(1, s.place(m.to)) * (W - left);
+    if (b - a < 8) continue;
+    g.fillStyle = color; g.fillRect(a, top - 4, b - a, 3); g.fillRect(a, top - 4, 2, 10); g.fillRect(b - 2, top - 4, 2, 10);
+    const w = g.measureText(m.name).width, x = Math.min(Math.max(a, left), W - w);
+    if (x > free) { g.fillText(m.name, x, top - 9); free = x + w + 12; }
+  }
+}
+/* What the microphone and the recognition are doing, as rows. */
+export function facts() {
+  const f = ear.facts, line = (a, b) => `<div>${a}<span>${b}</span></div>`;
+  if (!f.rate) return "<p>Pinch on the main screen to listen first.</p>";
+  return line("Microphone", ear.state === "off" ? "Off" : `On, ${Math.round(f.rate / 1000)} kHz`) + line("Its noise filter", f.filter == null ? "Unknown" : f.filter ? "On" : "Off") +
+    line("Highest sound heard", f.top ? khz(f.top) : "None yet") + line("Each check takes", f.checks ? `${(f.ms / 1000).toFixed(1)} s, every ${f.every.toFixed(f.every % 1 ? 1 : 0)} s` : "Not started") +
+    line("Display kept on", f.awake || "Not asked yet");
+}
