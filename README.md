@@ -22,6 +22,7 @@ Sound never leaves the glasses. Bird photos load from BirdNET's species service 
 - The glasses need software v131 or later, and Developer Mode with a verified developer account, or the microphone stays blocked.
 - Meta tunes the microphone for voices, so some birds may be filtered out. The Sound check screen shows what gets through.
 - The app asks for the display to stay on while it listens. Meta documents no way to do this, so the glasses may refuse. Listening stops when the display turns off.
+- The icon in the glasses' app list comes from `.well-known/meta-wearables-manifest.json` and the one-color `icons/glasses.png`, not from the favicon. `.nojekyll` makes GitHub Pages serve that folder.
 - No build step. It uses ES modules, so serve the folder over HTTPS or localhost.
 
 Fonts: Chakra Petch and Figtree, SIL Open Font License. Not made or endorsed by the Cornell Lab, the BirdNET-Team or Merlin.

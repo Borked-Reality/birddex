@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "Birddex",
+  "appearance": {
+    "theme_color": "#FFFFFF",
+    "icon": {
+      "src": "../icons/glasses.png",
+      "type": "monochrome"
+    },
+    "icon_background": {
+      "colors": [
+        "#E3262E",
+        "#7D0D14"
+      ],
+      "stops": [
+        0,
+        1
+      ],
+      "inner_glow_color": "#FFCB05"
+    }
+  }
+}
