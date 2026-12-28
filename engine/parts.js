@@ -28,14 +28,21 @@ export function blank(sub) {
   return Date.now() - since < 4000 ? `<div class="idle"><p>Blank until a bird sings. Pinch to come back.</p></div>` : "";
 }
 
-/* The live picture on a canvas with id "scope", about 20 times a second, with a bracket and name where birds were. */
-export function drawScope(color, axis) {
+/* The live picture on a canvas with id "scope", about 20 times a second, with a bracket and name where birds were.
+   `block`: draw the sound in squares of this many pixels. */
+const small = document.createElement("canvas");
+export function drawScope(color, axis, font = "600 18px Figtree", block = 0) {
   const c = $("scope"), s = ear.scope;
   if (!c || !s) return;
   const g = c.getContext("2d"), W = c.width, H = c.height, top = 26, left = axis ? 34 : 0;
   g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-  s.draw(g, left, top, W - left, H - top);
-  g.font = "600 18px Figtree,sans-serif"; g.textBaseline = "alphabetic";
+  if (block) {
+    const w = small.width = Math.round((W - left) / block), h = small.height = Math.round((H - top) / block), p = small.getContext("2d");
+    p.globalCompositeOperation = "lighter";          // twice, because thin calls lose light when made smaller
+    for (let i = 0; i < 2; i++) s.draw(p, 0, 0, w, h, Math.ceil(s.view / w));
+    g.imageSmoothingEnabled = false; g.drawImage(small, left, top, w * block, h * block); g.imageSmoothingEnabled = true;
+  } else s.draw(g, left, top, W - left, H - top);
+  g.font = font + ",sans-serif"; g.textBaseline = "alphabetic";
   if (axis) {
     g.fillStyle = "#8fb3b8"; g.strokeStyle = "rgba(143,179,184,.3)"; g.lineWidth = 1;
     for (const k of [2, 4, 6, 8]) { const y = Math.round(H - (k - 1) / 9 * (H - top)) + .5; g.fillText(k, 6, y + 6); g.beginPath(); g.moveTo(left - 6, y); g.lineTo(W, y); g.stroke(); }

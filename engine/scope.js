@@ -75,8 +75,8 @@ export class Scope {
   }
 
   /* Draw the picture on `g`, newest on the right. */
-  draw(g, x, y, w, h) {
-    this._part(g, this.count - this.view, this.view, x, y, w, h);
+  draw(g, x, y, w, h, step = 1) {
+    this._part(g, Math.floor(this.count / step) * step - this.view, this.view, x, y, w, h);
   }
   /* `n` columns from column `from`; what is no longer kept, or not there yet, stays empty. */
   _part(g, from, n, x, y, w, h) {
