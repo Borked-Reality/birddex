@@ -32,8 +32,17 @@ class V3Service {
   _replace() {
     const now = performance.now();
     this.losses = this.losses.filter(t => now - t < LOSS_WINDOW_MS).concat(now);
-    if (this.losses.length > LOSS_MAX) { this.onDead?.(); return; }
-    this.pool?.grow(async () => fetchAsset((await getManifest()).v3.model)).catch(() => {});
+    if (this.losses.length > LOSS_MAX) { this._dead(); return; }
+    const pool = this.pool;
+    pool?.grow(async () => fetchAsset((await getManifest()).v3.model)).catch(() => {})
+      .then(() => { if (this.pool === pool && !pool.readyCount) this._dead(); });
+  }
+
+  /* No worker could be started again: let everything go, so the next start begins afresh. */
+  _dead() {
+    this.pool?.terminate();
+    this.pool = null; this.ready = null; this.losses = [];
+    this.onDead?.();
   }
 
   cancel(tag) { this.pool?.cancel(tag); }

@@ -8,9 +8,9 @@ import { Scope } from "./scope.js";
 
 const PLACE = "bird-place", LOCALS = "bird-local", SCORES = "bird-geo", TRYING = "bird-trying", SENS = "bird-sens";
 const LOCAL = 0.03;                                  // the location score from which a bird counts as local
-const MEMORY_S = 10;                                 // how far back matches add up
+const memory = () => Math.max(10, 3.5 / detector.rate);   // how many seconds back matches add up: always room for three
 /* How sure to be. `one`: a single match this good names a bird (adjusted for how common the bird is here).
-   `many`: or three matches this good within MEMORY_S seconds, unless the bird is unusual here.
+   `many`: or three matches this good in a short while, unless the bird is unusual here.
    Measured on a one-minute recording made quieter, noisier and voice-filtered: "Normal" named 22 of 30
    birds against 17 for BirdNET Live's own rule, with no wrong ones. */
 export const LEVELS = [{ name: "Careful", one: .7, many: .4 }, { name: "Normal", one: .5, many: .25 }, { name: "Eager", one: .35, many: .15 }];
@@ -59,7 +59,7 @@ detector.onScores = (scores, start, ms) => {
   const usual = geo ? logit(Math.min(.9, geo.neutral)) : 0;
   birds = birds || detector.species().filter(b => detector.isBird(b.index) && (!geo || b.geoscore != null));
   recent.push({ start, scores });
-  recent = recent.filter(r => start - r.start <= MEMORY_S);
+  recent = recent.filter(r => start - r.start <= memory());
   let guess = null;
   for (const b of birds) {
     const s = scores[b.index] * catalog.factor[b.index];
@@ -67,11 +67,16 @@ detector.onScores = (scores, start, ms) => {
     // 0 for birds that are common here, down to -4 for ones nobody expects
     const odds = geo ? Math.max(-4, Math.min(0, logit(b.geoscore) - usual)) : 0;
     const known = ear.heard.get(b.scientificName);
-    const sure = logit(s) + odds * .5 >= logit(rule.one) || (odds > -1.5 && recent.filter(r => r.scores[b.index] >= rule.many).length >= 3);
+    const sure = logit(s) + odds * .5 >= logit(rule.one) || (s >= rule.many && odds > -1.5 && recent.filter(r => r.scores[b.index] * catalog.factor[b.index] >= rule.many).length >= 3);
     if (!sure && !(known && s >= rule.many)) { if (!guess || s > guess.conf) guess = { sci: b.scientificName, name: b.commonNameI18n, conf: s, last: t }; continue; }
-    const w = known || { sci: b.scientificName, name: b.commonNameI18n, rar: Birds.rarity(b.geoscore), geo: b.geoscore, by: credit(b.photoCredit), best: 0 };
+    const w = known || { sci: b.scientificName, name: b.commonNameI18n, rar: Birds.rarity(b.geoscore), geo: b.geoscore, by: credit(b.photoCredit), best: 0, hz: 0, over: 0 };
     w.conf = s; w.last = t;
-    if (s > w.best) { w.best = s; w.pic = me.scope.snap(from, to); Object.assign(w, me.scope.strongest(from, to)); }
+    if (s > w.best) {
+      w.best = s;
+      // Very late answers can come after the sound is gone; keep the earlier picture then
+      const top = me.scope.strongest(from, to);
+      if (top.hz) { w.pic = me.scope.snap(from, to); Object.assign(w, top); }
+    }
     ear.heard.delete(w.sci); ear.heard.set(w.sci, w);
     const m = ear.marks.findLast?.(x => x.name === w.name) || null;
     if (m && from <= m.to + .5) m.to = to; else ear.marks.push({ from, to, name: w.name });
@@ -81,8 +86,8 @@ detector.onScores = (scores, start, ms) => {
   ear.marks = ear.marks.filter(m => me.scope.place(m.to) > 0);
   ear.onchange();
 };
-v3.onStart = () => write(TRYING, 1);                 // left behind if starting the model closes the app
-v3.onDead = () => stop(["Not enough memory", "Your glasses couldn't keep bird recognition running. Pinch to try again."]);
+v3.onStart = () => { if (run) write(TRYING, 1); };                 // left behind if starting the model closes the app
+v3.onDead = () => { detector.loading = null; stop(["Not enough memory", "Your glasses couldn't keep bird recognition running. Pinch to try again."]); };
 
 /* ---------------- place ---------------- */
 /* Which birds are likely here this week. The location model runs once per place and week, then leaves
@@ -109,7 +114,6 @@ async function locate(me) {
 
 /* ---------------- listening ---------------- */
 detector.birdsOnly = true;
-detector.rate = 0.5;                                 // a check every 2 seconds; it slows itself down if the glasses can't keep up
 detector.onStatus = s => {
   if (run && s.state === "loading") show("load", { text: "Getting bird songs", part: s.total ? s.loaded / s.total : 0, detail: `${Math.round(s.loaded / 1e6)} of ${Math.round(s.total / 1e6)} MB, only once` });
 };
@@ -160,6 +164,7 @@ export async function start() {
     await detector.load();
     if (run !== me) return;
     me.offset = sound;                               // the detector counts from here, the picture from the start
+    detector.rate = 0.5;                             // a check every 2 seconds; it slows itself down if the glasses can't keep up
     detector.start(ctx.sampleRate);
     show("on");
   } catch (e) {
@@ -172,7 +177,7 @@ function close(me) { me.lock?.release().catch(() => {}); me.stream?.getTracks().
 export function stop(why) {
   if (!run) return;
   const me = run; run = null;
-  close(me); detector.stop();
+  close(me); detector.stop(); forget(TRYING);
   ear.trouble = why || null; ear.guess = null;
   show("off");
 }

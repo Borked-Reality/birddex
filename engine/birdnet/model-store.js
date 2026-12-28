@@ -112,6 +112,7 @@ export async function fetchJson(entry, onProgress) {
   return JSON.parse(new TextDecoder().decode(buffer));
 }
 
+const PART = 1 << 20;                // as in tools/shrink_models.py
 /* A file cut in parts (BirdAR's glasses models): each part is kept as it arrives, so a
    download that stops, say because the display turned off, goes on from the last part. */
 async function downloadParts(entry, _, report) {
@@ -119,17 +120,22 @@ async function downloadParts(entry, _, report) {
   let at = 0, cached = true;
   for (const p of entry.parts) {
     const url = assetUrl(entry, p);
-    let res = await cache?.match(url).catch(() => null);
-    if (!res) {
+    // Every part but the last has the same length
+    const want = Math.min(PART, entry.size - at), hit = await cache?.match(url).catch(() => null);
+    let part = hit && new Uint8Array(await hit.arrayBuffer());
+    if (part?.length !== want) {
       cached = false;
       for (let go = 0; ; go++) {
-        try { res = await fetch(url); if (res.ok) break; throw new Error(`${p}: HTTP ${res.status}`); }
-        catch (err) { if (go >= 4) throw err; await new Promise(ok => setTimeout(ok, 1000 * 2 ** go)); }
+        try {
+          const res = await fetch(url, { signal: AbortSignal.timeout(90000) });
+          if (!res.ok) throw new Error(`${p}: HTTP ${res.status}`);
+          part = new Uint8Array(await res.arrayBuffer());
+          if (part.length !== want) throw new Error(`${p}: unexpected size`);
+          break;
+        } catch (err) { if (go >= 4) throw err; await new Promise(ok => setTimeout(ok, 1000 * 2 ** go)); }
       }
-      try { await cache?.put(url, res.clone()); } catch { /* quota: keep working without the cache */ }
+      try { await cache?.put(url, new Response(part)); } catch { /* quota: keep working without the cache */ }
     }
-    const part = new Uint8Array(await res.arrayBuffer());
-    if (at + part.length > out.length) throw new Error(`${p}: unexpected size`);
     out.set(part, at); at += part.length;
     report({ loaded: at, total: entry.size, cached });
   }

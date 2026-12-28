@@ -24,9 +24,11 @@ function look(x, at, out) {
 }
 
 export class Scope {
-  /* `width` columns and `height` pitches; sound comes at `rate` samples a second. */
-  constructor(width, height, rate) {
-    Object.assign(this, { width, height, rate, count: 0, rest: new Float32Array(0), usual: null, top: 20 });
+  /* Shows `view` columns and `height` pitches; sound comes at `rate` samples a second. Four times as much is
+     kept, because on slow glasses a bird is named after its call has left the screen. */
+  constructor(view, height, rate) {
+    const width = view * 4;
+    Object.assign(this, { view, width, height, rate, count: 0, rest: new Float32Array(0), usual: null, top: 20 });
     this.ring = document.createElement("canvas"); this.ring.width = width; this.ring.height = height;   // the newest column overwrites the oldest
     this.g = this.ring.getContext("2d", { willReadFrequently: false });
     this.db = new Float32Array(N / 2);
@@ -74,12 +76,19 @@ export class Scope {
 
   /* Draw the picture on `g`, newest on the right. */
   draw(g, x, y, w, h) {
-    const at = this.count % this.width, k = w / this.width;
-    g.drawImage(this.ring, at, 0, this.width - at, this.height, x, y, (this.width - at) * k, h);
-    if (at) g.drawImage(this.ring, 0, 0, at, this.height, x + (this.width - at) * k, y, at * k, h);
+    this._part(g, this.count - this.view, this.view, x, y, w, h);
+  }
+  /* `n` columns from column `from`; what is no longer kept, or not there yet, stays empty. */
+  _part(g, from, n, x, y, w, h) {
+    const k = w / n, a = Math.max(from, 0, this.count - this.width), b = Math.min(from + n, this.count);
+    for (let c = a; c < b;) {
+      const i = c % this.width, m = Math.min(b - c, this.width - i);
+      g.drawImage(this.ring, i, 0, m, this.height, x + (c - from) * k, y, m * k, h);
+      c += m;
+    }
   }
   /* Where a time (seconds since the first sound) is in the picture, 0 (left) to 1 (right). */
-  place(t) { return 1 + (t / this.secondsPerColumn - this.count) / this.width; }
+  place(t) { return 1 + (t / this.secondsPerColumn - this.count) / this.view; }
   /* The strongest pitch between two times: { hz, over: dB above the background }. */
   strongest(from, to) {
     let hz = 0, over = 0;
@@ -90,9 +99,9 @@ export class Scope {
   /* A picture of the sound between two times, small enough to keep with the bird. */
   snap(from, to) {
     const c = document.createElement("canvas"); c.width = 256; c.height = 90;
-    const g = c.getContext("2d"), a = this.place(from), w = 256 / Math.max(.05, this.place(to) - a);
+    const g = c.getContext("2d"), a = Math.round(from / this.secondsPerColumn), n = Math.max(1, Math.round(to / this.secondsPerColumn) - a);
     g.fillStyle = "#000"; g.fillRect(0, 0, 256, 90);
-    this.draw(g, -a * w, 0, w, 90);
+    this._part(g, a, n, 0, 0, 256, 90);
     return c.toDataURL("image/webp", .7);
   }
 }

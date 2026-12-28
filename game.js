@@ -15,10 +15,13 @@ if (!read(GAME, null)) game.xp = Object.values(dex).reduce((a, b) => a + (XP[b.r
 
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 const save = () => {
-  if (write(DEX, dex) && write(GAME, game)) return true;
-  // Full: the oldest call pictures go first
-  for (const b of Object.values(dex).filter(b => b.pic).sort((a, b) => a.last - b.last).slice(0, 20)) delete b.pic;
-  return write(DEX, dex) && write(GAME, game);
+  // Full: the oldest call pictures go first, until it fits
+  const pics = Object.values(dex).filter(b => b.pic).sort((a, b) => a.last - b.last);
+  while (!(write(DEX, dex) && write(GAME, game))) {
+    if (!pics.length) return false;
+    for (const b of pics.splice(0, 20)) delete b.pic;
+  }
+  return true;
 };
 
 /* Level 2 takes 100 XP, and each level after that 50 more than the one before. */
@@ -31,7 +34,7 @@ export function level(xp = game.xp) {
 /* ---------------- daily quests: three a day, the same all day ---------------- */
 const KINDS = {
   hear: q => `Hear ${q.goal} different birds`,
-  again: q => `Hear a ${q.name}`,
+  again: q => `Hear ${/^[aeiou]/i.test(q.name) && !/^eu/i.test(q.name) ? "an" : "a"} ${q.name}`,
   fresh: () => "Catch a new bird",
   uncommon: () => "Hear an uncommon or rarer bird",
   listen: q => `Listen for ${q.goal} minutes`,
@@ -43,20 +46,26 @@ export function newDay(local) {
   if (game.day === key) {
     // The first start of the day may not have known the local birds yet
     const q = game.quests.find(q => q.kind === "again" && !q.name);
-    if (q) pickBird(q, local);
+    if (q && pickBird(q, local)) save();
     return;
   }
-  const yesterday = dayKey(new Date(Date.now() - 864e5));
+  // From noon, so days of 23 or 25 hours count as days
+  const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - 1);
+  const yesterday = dayKey(d);
   if (game.lastDay !== yesterday && game.lastDay !== key) game.streak = 0;
   const seed = [...key].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7);
   game.day = key; game.birds = [];
-  game.quests = [{ kind: "hear", goal: 2 + seed % 3, xp: 60 }, { kind: "again", goal: 1, xp: 40 }, [{ kind: "fresh", goal: 1, xp: 50 }, { kind: "uncommon", goal: 1, xp: 80 }, { kind: "listen", goal: 5, xp: 40 }][seed % 3]].map(q => ({ ...q, got: 0 }));
+  game.quests = [{ kind: "hear", goal: 2 + seed % 3, xp: 60 }, { kind: "again", goal: 1, xp: 40 }, [{ kind: "fresh", goal: 1, xp: 50 }, local.length ? { kind: "uncommon", goal: 1, xp: 80 } : { kind: "fresh", goal: 1, xp: 50 }, { kind: "listen", goal: 5, xp: 40 }][seed % 3]].map(q => ({ ...q, got: 0 }));
   pickBird(game.quests[1], local);
   save();
 }
 function pickBird(q, local) {
-  const easy = local.filter(b => b.geo >= .5).slice(0, 12);
-  if (easy.length) Object.assign(q, easy[Math.floor(Date.now() / 864e5) % easy.length]), q.got = game.birds.includes(q.sci) ? 1 : 0;
+  // Without a location: a bird caught before
+  const easy = local.length ? local.slice(0, 12) : Object.entries(dex).slice(0, 12).map(([sci, b]) => ({ sci, name: b.name }));
+  if (!easy.length) return false;
+  const { sci, name } = easy[new Date().getDate() % easy.length];
+  Object.assign(q, { sci, name, got: game.birds.includes(sci) ? 1 : 0 });
+  return true;
 }
 
 /* ---------------- badges ---------------- */
@@ -64,23 +73,25 @@ const caught = re => Object.values(dex).some(b => re.test(b.name)), count = () =
 export const BADGES = [
   ["first", "First feather", "Catch a bird", () => count() >= 1], ["five", "Handful", "Catch 5 species", () => count() >= 5], ["ten", "Flock", "Catch 10 species", () => count() >= 10],
   ["quarter", "Aviary", "Catch 25 species", () => count() >= 25], ["fifty", "Big year", "Catch 50 species", () => count() >= 50], ["hundred", "Century", "Catch 100 species", () => count() >= 100],
-  ["rare", "Rare find", "Catch a rare bird", () => Object.values(dex).some(b => b.rar >= 2)], ["owl", "Night watch", "Catch an owl", () => caught(/\bowl\b/i)], ["raptor", "Talons", "Catch a hawk, eagle or falcon", () => caught(/hawk|eagle|falcon|kestrel|osprey|merlin/i)],
+  ["rare", "Rare find", "Catch a rare bird", () => Object.values(dex).some(b => b.rar >= 2)], ["owl", "Night watch", "Catch an owl", () => caught(/\bowl\b/i)], ["raptor", "Talons", "Catch a hawk, eagle or falcon", () => caught(/\bhawk\b(?!-owl)|goshawk|buzzard|eagle|falcon|kestrel|osprey|merlin/i)],
   ["wood", "Knock knock", "Catch a woodpecker", () => caught(/woodpecker|flicker|sapsucker/i)], ["dawn", "Early bird", "Hear one before 7 AM", () => game.dawn], ["chorus", "Chorus", "Hear 5 birds in one day", () => game.birds.length >= 5],
   ["week", "Regular", "7 days in a row", () => game.streak >= 7], ["level", "High flyer", "Reach level 10", () => level().n >= 10],
 ].map(([id, name, how, test]) => ({ id, name, how, test }));
 
 /* ---------------- things that happen ---------------- */
 /* Each returns what to celebrate, in order: { kind: "catch" | "quest" | "badge" | "level", ... } */
+let toldFull = false;
 function settle(events, before) {
   for (const q of game.quests) if (!q.done && q.got >= q.goal) { q.done = true; game.xp += q.xp; events.push({ kind: "quest", text: questText(q), xp: q.xp }); }
   for (const b of BADGES) if (!game.badges[b.id] && b.test()) { game.badges[b.id] = now(); game.xp += 25; events.push({ kind: "badge", text: b.name, how: b.how, xp: 25 }); }
   if (level().n > before) events.push({ kind: "level", ...level() });
-  if (!save()) events.push({ kind: "full" });
+  if (!save() && !toldFull) { toldFull = true; events.push({ kind: "full" }); }
   return events;
 }
 /* A bird was named. `first`: for the first time since listening started. */
 export function hear(w, first) {
   const t = now(), before = level().n, events = [], old = dex[w.sci], isNew = !old;
+  let changed = first;
   const b = old || (dex[w.sci] = { name: w.name, n: 0, num: Object.keys(dex).length + 1, first: t, last: 0, best: 0 });
   if (w.rar >= 0) b.rar = w.rar; else b.rar ??= -1;
   b.by = w.by || b.by;
@@ -90,13 +101,13 @@ export function hear(w, first) {
   if (isNew) { b.n = 1; const xp = XP[b.rar] ?? 50; game.xp += xp; events.push({ kind: "catch", sci: w.sci, xp }); quest("fresh"); }
   else if (again) { b.n++; game.xp += XP_AGAIN; events.push({ kind: "again", text: w.name, xp: XP_AGAIN }); }
   if (!game.birds.includes(w.sci)) {
-    game.birds.push(w.sci); quest("hear");
+    changed = true; game.birds.push(w.sci); quest("hear");
     if (b.rar >= 1) quest("uncommon");
     for (const q of game.quests) if (q.sci === w.sci) q.got = 1;
   }
   if (new Date().getHours() < 7) game.dawn = true;
-  if (game.lastDay !== dayKey()) { game.lastDay = dayKey(); game.streak++; game.most = Math.max(game.most, game.streak); }
-  return first || events.length ? settle(events, before) : [];
+  if (game.lastDay !== dayKey()) { changed = true; game.lastDay = dayKey(); game.streak++; game.most = Math.max(game.most, game.streak); }
+  return changed || events.length ? settle(events, before) : [];
 }
 export function listened(minutes) { const before = level().n; quest("listen", minutes); return settle([], before); }
 function quest(kind, by = 1) { for (const q of game.quests) if (q.kind === kind && !q.done) q.got = Math.min(q.goal, q.got + by); }
