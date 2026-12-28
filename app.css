@@ -3,13 +3,19 @@
 @font-face{font-family:Figtree;font-weight:600;src:url(fonts/figtree-latin-600-normal.woff2) format("woff2")}
 html,body{margin:0;background:#000;overflow:hidden;user-select:none}
 *{box-sizing:border-box}
-#hud{--ink:#fff;--dim:#a9bfb4;--main:#6be39a;--gold:#ffd23f;--hot:#ff5a4a;--r0:#6be39a;--r1:#5cc8ff;--r2:#ffd23f;--r3:#ff6fc0;--r:var(--dim);
-  width:600px;height:600px;margin:0 auto;padding:36px 44px 32px;display:flex;flex-direction:column;background:#000;color:var(--ink);font:600 22px/1.3 Figtree,system-ui,sans-serif;overflow:hidden;position:relative}
+#hud{--ink:#fff;--dim:#b4bccb;--main:#4db2ff;--gold:#ffcb05;--hot:#e3262e;--r0:#e6ecf5;--r1:#4db2ff;--r2:#ffcb05;--r3:#ff6fd0;--r:var(--dim);
+  width:600px;height:600px;margin:0 auto;padding:26px 44px 32px;display:flex;flex-direction:column;background:#000;color:var(--ink);font:600 22px/1.3 Figtree,system-ui,sans-serif;overflow:hidden;position:relative}
 #hud p,#hud h1{margin:0}
 .r0{--r:var(--r0)}.r1{--r:var(--r1)}.r2{--r:var(--r2)}.r3{--r:var(--r3)}
 header,footer{display:flex;justify-content:space-between;gap:16px;flex:none;color:var(--dim);font-size:20px;white-space:nowrap}
-#clock{color:var(--ink)}
-.on{color:var(--main)}
+/* The red top with its lens and lights; the lens glows while the microphone is on */
+header{align-items:center;height:52px;margin:0 -14px;padding:0 16px 0 8px;background:var(--hot);border-radius:18px 18px 18px 4px;color:#fff;gap:12px}
+.lens{width:40px;height:40px;border-radius:50%;border:4px solid #fff;background:radial-gradient(circle at 35% 30%,#d8f0ff 0 14%,#4db2ff 30%,#0b5fae 100%);flex:none}
+.lights{display:flex;gap:6px;flex:1}
+.lights b{width:11px;height:11px;border-radius:50%;background:#ffcb05}.lights b:first-child{background:#ff8f8a}.lights b:last-child{background:#5fe08a}
+#state{overflow:hidden;text-overflow:ellipsis}
+#hud.hears .lens{animation:glow 1.6s ease-in-out infinite alternate}
+@keyframes glow{from{transform:scale(.84)}}
 h1{font:700 40px/1.05 "Chakra Petch",sans-serif}
 #view{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center}
 #view svg{display:block}
@@ -38,7 +44,7 @@ h1{font:700 40px/1.05 "Chakra Petch",sans-serif}
 .maybe{color:var(--dim);padding:6px}
 /* Something to celebrate */
 .party{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;position:relative}
-.party .flag{background:var(--hot);color:#000;font:700 28px "Chakra Petch",sans-serif;padding:4px 14px;border-radius:8px}
+.party .flag{background:var(--hot);color:#fff;font:700 28px "Chakra Petch",sans-serif;padding:4px 14px;border-radius:8px}
 .party .p{width:342px;height:228px;border-radius:20px;border:5px solid var(--r);animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
 .party h1{font-size:42px}
 #hud h1.long{font-size:32px}#hud h1.longer{font-size:27px}
@@ -49,30 +55,69 @@ h1{font:700 40px/1.05 "Chakra Petch",sans-serif}
 @keyframes pop{from{transform:scale(.3)}}
 @keyframes rise{from{transform:translateY(20px);opacity:0}}
 @keyframes fly{from{transform:translate(0,0)}to{transform:translate(var(--x),var(--y)) rotate(200deg);opacity:0}}
+/* A catch: a shadow shakes, bursts open at --open, then everything lands in turn (pomp.js) */
+.catch{gap:8px;isolation:isolate}
+.catch .egg{position:relative;animation:rattle .26s .15s 4 both}
+.catch .p{animation:slam .55s var(--open) cubic-bezier(.2,1.7,.4,1) both}
+.catch .who{position:absolute;inset:0;display:grid;place-items:center;animation:open .22s var(--open) ease-in both}
+.catch .who svg{opacity:1}
+.catch .who b{position:absolute;font:700 90px "Chakra Petch",sans-serif;color:#fff}
+.catch .flag{animation:stamp .35s calc(var(--open) + .15s) cubic-bezier(.2,1.7,.4,1) both}.r1 .flag,.r2 .flag,.r3 .flag{background:var(--r);color:#000}
+.catch h1{animation:stamp .4s calc(var(--open) + .35s) cubic-bezier(.2,1.7,.4,1) both}
+.catch .r{animation:rise .3s calc(var(--open) + .5s) both}
+.catch .stars{font-size:32px;line-height:1;letter-spacing:4px}
+.catch .stars b{display:inline-block;color:#4a4f5c}
+.catch .stars .lit{color:var(--gold);animation:stamp .3s var(--d) cubic-bezier(.2,1.7,.4,1) both}
+.catch .gain{font-size:44px;line-height:1;animation:rise .4s calc(var(--open) + .9s) both}
+.catch i{animation-delay:var(--d);animation-name:burst;animation-duration:1.3s;z-index:2;opacity:0}
+@keyframes burst{from{transform:translate(0,0);opacity:0}1%{opacity:1}60%{opacity:1}to{transform:translate(var(--x),var(--y)) rotate(200deg);opacity:0}}
+.catch .rain{top:-60px;width:12px;height:18px;animation:rain 1.8s var(--d) ease-in 2 both}
+.catch .rays{position:absolute;left:50%;top:38%;width:760px;height:760px;margin:-380px;z-index:-1;border-radius:50%;background:repeating-conic-gradient(var(--hot) 0 8deg,transparent 8deg 24deg,var(--r) 24deg 32deg,transparent 32deg 48deg);-webkit-mask:radial-gradient(#000 20%,transparent 68%);mask:radial-gradient(#000 20%,transparent 68%);opacity:.3;animation:rays 9s var(--open) linear both}
+.catch .ring{position:absolute;left:50%;top:38%;width:300px;height:300px;margin:-150px;border:10px solid var(--r);border-radius:50%;opacity:0;animation:ring .8s var(--open) ease-out}
+.catch .two{animation-delay:calc(var(--open) + .6s)}
+.r2.catch{animation:quake .4s var(--open) both}.r3.catch{animation:quake .4s var(--open) 2 both}
+@keyframes rattle{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg) scale(1.03)}75%{transform:rotate(7deg) scale(1.06)}}
+@keyframes slam{from{transform:scale(.2);opacity:0}}
+@keyframes stamp{from{transform:scale(2.2);opacity:0}}
+@keyframes open{from{transform:scale(1)}to{transform:scale(1.8);opacity:0}}
+@keyframes rays{from{opacity:0;transform:rotate(0)}8%{opacity:.75}30%{opacity:.3}to{opacity:.3;transform:rotate(110deg)}}
+@keyframes ring{from{transform:scale(.3);opacity:1}to{transform:scale(2);opacity:0}}
+@keyframes rain{from{transform:translateY(0);opacity:1}80%{opacity:1}to{transform:translateY(560px) rotate(400deg);opacity:0}}
+@keyframes quake{25%{transform:translate(-8px,5px)}50%{transform:translate(7px,-6px)}75%{transform:translate(-5px,-4px)}}
 .head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;color:var(--dim)}
 .head h1{color:var(--ink)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .cell{height:176px;border:3px solid var(--r);border-radius:14px;overflow:hidden;text-align:center;font-size:20px;line-height:1.1;display:flex;flex-direction:column;gap:6px}
-.cell.not{border-color:#24332c;color:var(--dim)}
+.cell.not{border-color:#4a1519;color:var(--dim)}
 .cell.pick{border:5px solid #fff}
 .cell .p{height:106px;flex:none}
 .cell span{padding:0 6px}
-.quest{border:2px solid #2c4a3c;border-radius:14px;padding:10px 16px;margin-bottom:10px;font-size:24px}
+.quest{border:2px solid #7a1a20;border-radius:14px;padding:10px 16px;margin-bottom:10px;font-size:24px}
 .quest div{display:flex;justify-content:space-between;gap:12px}
 .quest .bar{width:100%;height:10px;margin-top:8px}
 .quest em{font-style:normal;color:var(--gold);white-space:nowrap}
 .quest.done{border-color:var(--gold);color:var(--dim)}.quest.done .bar{border-color:var(--gold)}.quest.done u{background:var(--gold)}
 .badges{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.badges div{height:68px;border:2px solid #24332c;border-radius:10px;padding:3px 8px;color:var(--dim);font-size:16px;line-height:1.1}
+.badges div{height:68px;border:2px solid #4a1519;border-radius:10px;padding:3px 8px;color:var(--dim);font-size:16px;line-height:1.1}
 .badges b{font-size:19px;line-height:1.25}
 .badges .got{border-color:var(--gold)}.badges .got b{color:var(--gold)}
 .big{display:flex;gap:18px}
 .big .p{width:282px;height:188px;border-radius:14px;border:4px solid var(--r);flex:none}
-.big .call{width:212px;height:188px;border-radius:14px;border:2px solid #2c4a3c;object-fit:fill}
+.big .call{width:212px;height:188px;border-radius:14px;border:2px solid #7a1a20;overflow:hidden;position:relative}
+.big .call img{width:100%;height:100%;display:block}
+.big .call i{position:absolute;top:0;bottom:0;left:0;width:100%;border-left:4px solid #fff;animation:sweep 3s linear both}
+@keyframes sweep{to{transform:translateX(100%)}}
 .big .none{width:212px;display:grid;place-items:center;text-align:center;color:var(--dim)}
 .facts{margin-top:10px;display:flex;flex-direction:column;gap:6px;font-size:24px}
 .facts div{display:flex;justify-content:space-between}
 .facts span{color:var(--r,var(--main))}
 .facts p{color:var(--dim)}
 .credit{font-size:16px;color:var(--dim)}
-@media(prefers-reduced-motion:reduce){#hud *{animation:none!important;transition:none!important}.party i{display:none}}
+/* Blank mode: only a small dot while listening, and the bird when one sings */
+#hud.blank header,#hud.blank footer,#hud.blank #level{visibility:hidden}
+#hud.blank::after{content:"";position:absolute;right:44px;bottom:36px;width:8px;height:8px;border-radius:50%;background:var(--main);opacity:.6}
+.pop{text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;animation:popin .35s cubic-bezier(.2,1.6,.4,1)}
+.pop .p{width:420px;height:280px;border-radius:20px}
+.pop p{color:var(--dim);font-size:26px}
+@keyframes popin{from{transform:scale(.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){#hud *{animation:none!important;transition:none!important}.party i,.catch .who,.big .call i{display:none}}

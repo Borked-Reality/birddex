@@ -251,6 +251,13 @@ class Detector {
     return out;
   }
 
+  /** The window that began `start` seconds in, as 16-bit sound to keep; null once it is gone. */
+  clip(start) {
+    const s = this.session, from = Math.round(start * SR);
+    if (!s || from < s.written - s.ring.length) return null;
+    return { rate: SR, pcm: Int16Array.from(this._read(s, from, from + WINDOW), x => Math.max(-1, Math.min(1, x)) * 32767) };
+  }
+
   /** The next window, once its audio is in and the model is free. */
   _pump(s) {
     if (s.busy || this.session !== s || !v3.pool || performance.now() < s.retryAt) return;

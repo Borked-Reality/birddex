@@ -9,16 +9,18 @@
 <meta name="referrer" content="no-referrer">
 <link rel="icon" type="image/png" sizes="192x192" href="favicon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <main id="hud">
-  <header><span id="clock"></span><span id="state"></span></header>
+  <header><span class="lens"></span><span class="lights"><b></b><b></b><b></b></span><span id="state"></span><span id="clock"></span></header>
   <div id="level"></div>
   <section id="view" aria-live="polite"></section>
   <footer id="hints"></footer>
 </main>
 <script src="engine/birds.js"></script>
 <script type="module" src="app.js"></script>
+<script type="module" src="engine/tryout.js"></script>
 </body>
 </html>

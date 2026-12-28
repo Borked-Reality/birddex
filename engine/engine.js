@@ -26,12 +26,13 @@ export const ear = {
   load: { text: "", part: 0, detail: "" },
   trouble: null,                                     // [title, text] when something went wrong
   local: read(LOCALS, []),                           // this week's likely birds, most likely first: { sci, name, rar, geo, by }
-  heard: new Map(),                                  // this session's named birds: sci -> { sci, name, rar, geo, by, conf, best, last, hz, over, pic }
+  heard: new Map(),                                  // this session's named birds: sci -> { sci, name, rar, geo, by, conf, best, last, hz, over, pic, clip }
   guess: null,                                       // the best match not sure enough yet: { sci, name, conf, last }
   marks: [],                                         // where birds are in the picture: { from, to, name }
   scope: null,
   level: Math.min(2, Math.max(0, read(SENS, 1))),
   facts: { rate: 0, filter: null, top: 0, ms: 0, checks: 0, every: 2, awake: "" },
+  source: null,                                      // where sound comes from instead of the microphone (tryout.js)
   onchange() {}, onbird() {},
 };
 if (read(TRYING, 0)) {
@@ -45,6 +46,9 @@ const WHY = {
   NotAllowedError: ["Microphone not allowed", "Allow it under Permissions in the app menu, then pinch to try again."],
   NotReadableError: ["Microphone is busy", "End your call or recording, then pinch to try again."],
 };
+let deafUntil = 0;
+/* Don't listen for this many seconds: a recording is playing. Sound and picture both stand still meanwhile. */
+export const hold = s => { deafUntil = performance.now() + s * 1000; };
 let run = null, recent = [], birds = null;           // birds: every bird the models know, with its score for this place
 const show = (state, load) => { ear.state = state; if (load) ear.load = load; ear.onchange(); };
 
@@ -70,12 +74,12 @@ detector.onScores = (scores, start, ms) => {
     const sure = logit(s) + odds * .5 >= logit(rule.one) || (s >= rule.many && odds > -1.5 && recent.filter(r => r.scores[b.index] * catalog.factor[b.index] >= rule.many).length >= 3);
     if (!sure && !(known && s >= rule.many)) { if (!guess || s > guess.conf) guess = { sci: b.scientificName, name: b.commonNameI18n, conf: s, last: t }; continue; }
     const w = known || { sci: b.scientificName, name: b.commonNameI18n, rar: Birds.rarity(b.geoscore), geo: b.geoscore, by: credit(b.photoCredit), best: 0, hz: 0, over: 0 };
-    w.conf = s; w.last = t;
+    w.conf = s; w.last = t; w.clip = null;           // `clip` is there only in the moment of a new best match
     if (s > w.best) {
       w.best = s;
       // Very late answers can come after the sound is gone; keep the earlier picture then
       const top = me.scope.strongest(from, to);
-      if (top.hz) { w.pic = me.scope.snap(from, to); Object.assign(w, top); }
+      if (top.hz) { w.pic = me.scope.snap(from, to); w.clip = detector.clip(start); Object.assign(w, top); }
     }
     ear.heard.delete(w.sci); ear.heard.set(w.sci, w);
     const m = ear.marks.findLast?.(x => x.name === w.name) || null;
@@ -136,7 +140,7 @@ export async function start() {
   try {
     const ctx = me.ctx = new AudioContext();
     ctx.resume();
-    const stream = me.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const stream = me.stream = await (ear.source ? ear.source() : navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } }));
     if (run !== me) return close(me);
     const track = stream.getAudioTracks()[0], set = track.getSettings?.() || {};
     track.onended = () => run === me && stop(["Microphone stopped", "Pinch to listen again."]);
@@ -150,7 +154,7 @@ export async function start() {
     me.scope = ear.scope = new Scope(512, 200, ctx.sampleRate);
     let sound = 0;                                   // seconds of sound so far
     node.port.onmessage = e => {
-      if (run !== me) return;
+      if (run !== me || performance.now() < deafUntil) return;
       me.scope.push(e.data);
       sound += e.data.length / ctx.sampleRate;
       const { hz, over } = me.scope.strongest(sound - .1, sound);

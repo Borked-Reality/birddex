@@ -2,14 +2,16 @@
 
 Catch the birds you hear on **Meta Ray-Ban Display** glasses. New birds, daily quests and badges give XP; rarer birds give more.
 
-Pinch to listen or stop. Swipe right for your Birddex, left for quests, badges and Sound check. The middle pinch goes back. The rules are in `game.js`. Open `add.html` on a phone to add it to the glasses.
+Pinch to listen or stop. Swipe down while listening for blank mode: the display stays empty until a bird sings, and any gesture brings it back. Swipe right for your Birddex, left for quests, badges and Sound check. The middle pinch goes back. Pinch on a bird's page to play the call you caught. The rules are in `game.js`; the celebration of a catch is in `pomp.js`. Open `add.html` on a phone to add it to the glasses.
 
 ## The listening engine
 
 `engine/` is the same in BirdAR (Bork-Tech) and Birddex (Borked-Reality). Change it in both.
 
 - `engine.js`: microphone, local birds, and the rule that decides when a bird is named.
+- `clips.js`: the recording of each bird's best match (3 seconds, about 190 KB), kept in the glasses' browser and played from its page. The app doesn't listen while one plays, so it doesn't name itself. Recordings can contain voices.
 - `scope.js`: the live sound picture. `parts.js`: small drawing helpers.
+- `tryout.js`: test buttons on a desktop or phone, below or beside the 600x600 display: gestures, a test recording, pretend birds of each rarity, and erase. Never shown on the glasses.
 - `birdnet/`: runs [BirdNET+ V3.0](https://birdnet.cornell.edu/) in the page, trimmed from [BirdNET-Team's web app](https://github.com/birdnet-team/real-time-pwa) (MIT).
 - `models/`: smaller copies of the BirdNET models for birds of the US and Canada (24 MB plus 5 MB, downloaded once). See `models/NOTICE.md`; `tools/shrink_models.py` makes them.
 
