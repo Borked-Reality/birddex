@@ -1,7 +1,7 @@
 /* Birddex for Meta Ray-Ban Display. The display adds light: black is see-through. */
 @font-face{font-family:"Chakra Petch";font-weight:700;src:url(fonts/chakra-petch-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:Figtree;font-weight:600;src:url(fonts/figtree-latin-600-normal.woff2) format("woff2")}
-html,body{margin:0;background:#000;overflow:hidden;touch-action:none;user-select:none}
+html,body{margin:0;background:#000;overflow:hidden;user-select:none}
 *{box-sizing:border-box}
 #hud{--ink:#fff;--dim:#a9bfb4;--main:#6be39a;--gold:#ffd23f;--hot:#ff5a4a;--r0:#6be39a;--r1:#5cc8ff;--r2:#ffd23f;--r3:#ff6fc0;--r:var(--dim);
   width:600px;height:600px;margin:0 auto;padding:36px 44px 32px;display:flex;flex-direction:column;background:#000;color:var(--ink);font:600 22px/1.3 Figtree,system-ui,sans-serif;overflow:hidden;position:relative}

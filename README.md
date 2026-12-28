@@ -2,7 +2,7 @@
 
 Catch the birds you hear on **Meta Ray-Ban Display** glasses. New birds, daily quests and badges give XP; rarer birds give more.
 
-Pinch to listen or stop. Swipe right for your Birddex, left for quests, badges and Sound check. The rules are in `game.js`. Open `add.html` on a phone to add it to the glasses.
+Pinch to listen or stop. Swipe right for your Birddex, left for quests, badges and Sound check. The middle pinch goes back. The rules are in `game.js`. Open `add.html` on a phone to add it to the glasses.
 
 ## The listening engine
 

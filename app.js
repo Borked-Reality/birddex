@@ -65,7 +65,7 @@ const check = () => `<div class="head"><h1>Sound check</h1></div>${ear.scope && 
 
 const HINTS = {
   live: () => ["◀ Quests", ear.state === "off" ? "Pinch: listen" : "Pinch: stop", "Birddex ▶"], quests: () => ["◀ Badges", "", "Live ▶"], badges: () => ["◀ Sound check", "", "Quests ▶"], check: () => ["", "Badges ▶"],
-  dex: () => [all().length ? "Pinch: open" : "", all().length ? `${at + 1} of ${all().length}` : ""], bird: () => ["Middle pinch: back", "◀ ▶"],
+  dex: () => [all().length ? "Pinch: open" : "", all().length ? `${at + 1} of ${all().length}` : ""], bird: () => ["▲ Back", "◀ ▶ Next"],
 };
 let drawn = "";
 function draw() {
@@ -84,30 +84,44 @@ function draw() {
   $("hints").innerHTML = (party ? ["", "Pinch: next"] : HINTS[screen]()).map(h => `<span>${h}</span>`).join("");
 }
 
-/* ---------------- wristband: swipes are arrow keys, index pinch is Enter, middle pinch is Escape ---------------- */
+/* ---------------- moving between screens ----------------
+   On the glasses a middle pinch is Back: it steps the browser's history and never arrives as a key. So the live
+   screen is the first history entry, the screens beside it share the second, and a bird is the third. With no
+   entry left, Back leaves the app. */
+const depth = s => (s === "live" ? 0 : s === "bird" ? 2 : 1);
+function go(to) {
+  const d = depth(to) - depth(screen);
+  if (d < 0) return history.go(d);                   // the screen changes when popstate arrives
+  screen = to;
+  history[d ? "pushState" : "replaceState"]({ screen, at }, "");
+}
+addEventListener("popstate", e => { party = null; screen = e.state?.screen || "live"; draw(); });
+history.replaceState(null, "");
+
+/* ---------------- wristband: swipes are arrow keys, index pinch is Enter. Escape is only for a desktop keyboard. ---------------- */
 function key(k) {
   if (party) {                                       // a pinch moves on; nothing else gets lost behind it
     if (k !== "Enter" && k !== "Escape") return false;
     party = null;
   } else if (screen === "bird") {
-    if (k === "Escape") screen = "dex";
-    else if (k === "ArrowRight" || k === "ArrowDown") at++;
-    else if (k === "ArrowLeft" || k === "ArrowUp") at--;
+    if (k === "Escape" || k === "ArrowUp") go("dex");
+    else if (k === "ArrowRight") at++;
+    else if (k === "ArrowLeft") at--;
     else return false;
   } else if (screen === "dex") {
-    if (k === "Escape" || (k === "ArrowLeft" && at === 0)) screen = "live";
+    if (k === "Escape" || (k === "ArrowLeft" && at === 0) || (k === "ArrowUp" && at < 3)) go("live");
     else if (k === "ArrowLeft") at--;
     else if (k === "ArrowRight") at++;
     else if (k === "ArrowUp") at -= 3;
     else if (k === "ArrowDown") at += 3;
-    else if (k === "Enter" && all().length) screen = "bird";
+    else if (k === "Enter" && all().length) go("bird");
     else return false;
   } else {
     const i = ORDER.indexOf(screen);
-    if (k === "ArrowLeft" && i > 0) screen = ORDER[i - 1];
-    else if (k === "ArrowRight") screen = ORDER[i + 1];
+    if (k === "ArrowLeft" && i > 0) go(ORDER[i - 1]);
+    else if (k === "ArrowRight") go(ORDER[i + 1]);
     else if (k === "Enter" && screen === "live") ear.state === "off" ? start() : stop();
-    else if (k === "Escape" && screen !== "live") screen = "live";
+    else if (k === "Escape" && screen !== "live") go("live");
     else return false;                               // Back on the live screen exits the app
   }
   draw();
