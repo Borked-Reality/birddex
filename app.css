@@ -113,6 +113,7 @@ h1{font:700 40px/1.05 "Chakra Petch",sans-serif}
 .facts span{color:var(--r,var(--main))}
 .facts p{color:var(--dim)}
 .credit{font-size:16px;color:var(--dim)}
+#heard{color:var(--main);letter-spacing:2px;height:32px}
 /* Blank mode: only a small dot while listening, and the bird when one sings */
 #hud.blank header,#hud.blank footer,#hud.blank #level{visibility:hidden}
 #hud.blank::after{content:"";position:absolute;right:44px;bottom:36px;width:8px;height:8px;border-radius:50%;background:var(--main);opacity:.6}

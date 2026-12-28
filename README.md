@@ -12,6 +12,7 @@ Pinch to listen or stop. Swipe down while listening for blank mode: the display 
 - `clips.js`: the recording of each bird's best match (3 seconds, about 190 KB), kept in the glasses' browser and played from its page. The app doesn't listen while one plays, so it doesn't name itself. Recordings can contain voices.
 - `scope.js`: the live sound picture. `parts.js`: small drawing helpers.
 - `tryout.js`: test buttons on a desktop or phone, below or beside the 600x600 display: gestures, a test recording, pretend birds of each rarity, and erase. Never shown on the glasses.
+- `tune.js`: the mic test (Sound check, then pinch). It records a test sound played by a computer, measures which pitches the microphone loses, and keeps whichever setting names the known birds best. Nothing is sent.
 - `birdnet/`: runs [BirdNET+ V3.0](https://birdnet.cornell.edu/) in the page, trimmed from [BirdNET-Team's web app](https://github.com/birdnet-team/real-time-pwa) (MIT).
 - `models/`: smaller copies of the BirdNET models for birds of the US and Canada (24 MB plus 5 MB, downloaded once). See `models/NOTICE.md`; `tools/shrink_models.py` makes them.
 

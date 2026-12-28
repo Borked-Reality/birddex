@@ -6,7 +6,7 @@ import { v3 } from "./birdnet/v3-service.js";
 import { catalog } from "./birdnet/species.js";
 import { Scope } from "./scope.js";
 
-const PLACE = "bird-place", LOCALS = "bird-local", SCORES = "bird-geo", TRYING = "bird-trying", SENS = "bird-sens";
+const PLACE = "bird-place", LOCALS = "bird-local", SCORES = "bird-geo", TRYING = "bird-trying", SENS = "bird-sens", TUNE = "bird-tune";
 const LOCAL = 0.03;                                  // the location score from which a bird counts as local
 const memory = () => Math.max(10, 3.5 / detector.rate);   // how many seconds back matches add up: always room for three
 /* How sure to be. `one`: a single match this good names a bird (adjusted for how common the bird is here).
@@ -40,6 +40,23 @@ if (read(TRYING, 0)) {
   ear.trouble = ["Closed last time", "It stopped while starting bird recognition, so your glasses may be short on memory. Pinch to try again."];
 }
 export function setLevel(n) { ear.level = Math.min(2, Math.max(0, n)); write(SENS, ear.level); ear.onchange(); }
+
+/* ---------------- tuned to the microphone (tune.js) ---------------- */
+/* `processing`: the microphone's own noise removal. `gains`: how much to boost each pitch of EQ_HZ, in steps of 3 dB. */
+export const EQ_HZ = [3000, 4200, 6000, 8000, 10500];
+let tune = read(TUNE, { processing: false, gains: [0, 0, 0, 0, 0] });
+export function setTune(t) { tune = t; write(TUNE, t); }
+export const micSettings = on => ({ channelCount: 1, echoCancellation: on, noiseSuppression: on, autoGainControl: on });
+/* Adds the boosts after `node`; answers the last node. */
+export function equalize(ctx, node, gains) {
+  EQ_HZ.forEach((hz, i) => {
+    if (!gains[i]) return;
+    const f = ctx.createBiquadFilter();
+    f.type = "peaking"; f.frequency.value = hz; f.Q.value = 2; f.gain.value = gains[i] * 3;
+    node.connect(f); node = f;
+  });
+  return node;
+}
 
 const WHY = {
   NotFoundError: ["Microphone is off for this app", "In the Meta AI app, turn on Developer Mode with a verified developer account. Then reopen this app."],
@@ -140,7 +157,7 @@ export async function start() {
   try {
     const ctx = me.ctx = new AudioContext();
     ctx.resume();
-    const stream = me.stream = await (ear.source ? ear.source() : navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } }));
+    const stream = me.stream = await (ear.source ? ear.source() : navigator.mediaDevices.getUserMedia({ audio: micSettings(tune.processing) }));
     if (run !== me) return close(me);
     const track = stream.getAudioTracks()[0], set = track.getSettings?.() || {};
     track.onended = () => run === me && stop(["Microphone stopped", "Pinch to listen again."]);
@@ -149,7 +166,7 @@ export async function start() {
     await ctx.audioWorklet.addModule(new URL("./birdnet/audio-processor.js", import.meta.url));
     if (run !== me) return close(me);
     const src = ctx.createMediaStreamSource(stream), node = new AudioWorkletNode(ctx, "audio-processor");
-    src.connect(node); node.connect(ctx.destination);   // silent, but keeps the worklet running
+    equalize(ctx, src, tune.gains).connect(node); node.connect(ctx.destination);   // silent, but keeps the worklet running
     // The picture moves as soon as the microphone is open, while the models still load
     me.scope = ear.scope = new Scope(512, 200, ctx.sampleRate);
     let sound = 0;                                   // seconds of sound so far

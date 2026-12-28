@@ -3,6 +3,7 @@
 import { ear, start, stop } from "./engine/engine.js";
 import { $, esc, now, ago, call, day, pic, say, progress, drawScope, facts, blank, goBlank, popUp } from "./engine/parts.js";
 import { play, playing, stopClip } from "./engine/clips.js";
+import { tuneBusy, tuneView, tuneHint, tunePaint, tunePinch, tuneStop } from "./engine/tune.js";
 import { catchHtml, catchMs, startPomp, endPomp } from "./pomp.js";
 import { dex, game, level, newDay, questText, BADGES, hear, listened, noClip } from "./game.js";
 
@@ -70,7 +71,7 @@ const check = () => `<div class="head"><h1>Sound check</h1></div>${ear.scope && 
 const quiet = () => blank(w => { const r = RARE(w.rar), n = dex[w.sci]?.n || 1; return `${r ? r + ", " : ""}heard ${n} time${n > 1 ? "s" : ""}`; });
 
 const HINTS = {
-  live: () => ["◀ Quests", ear.state === "off" ? "Pinch: listen" : "Pinch: stop", ear.state === "on" ? "▼ Blank" : "", "Birddex ▶"], quests: () => ["◀ Badges", "", "Live ▶"], badges: () => ["◀ Sound check", "", "Quests ▶"], check: () => ["", "Badges ▶"], blank: () => [],
+  live: () => ["◀ Quests", ear.state === "off" ? "Pinch: listen" : "Pinch: stop", ear.state === "on" ? "▼ Blank" : "", "Birddex ▶"], quests: () => ["◀ Badges", "", "Live ▶"], badges: () => ["◀ Sound check", "", "Quests ▶"], check: () => ["", "Pinch: mic test", "Badges ▶"], mic: () => [tuneBusy() ? "" : "◀ Back", tuneHint()], blank: () => [],
   dex: () => [all().length ? "Pinch: open" : "", all().length ? `${at + 1} of ${all().length}` : ""], bird: () => ["▲ Back", hasClip() ? (playing(all()[at].sci) ? "Pinch: stop" : "Pinch: play") : "", "◀ ▶ Next"],
 };
 const hasClip = () => !!dex[all()[at]?.sci]?.clip;
@@ -84,7 +85,7 @@ function draw() {
   if (!party && covered && !leaving) back();
   if (screen === "blank" && ear.state === "off" && !party && !leaving) go("live");   // listening stopped: say why
   $("hud").classList.toggle("blank", screen === "blank" && !party);
-  const l = level(), views = { live, quests, badges, check, dex: grid, bird, blank: quiet };
+  const l = level(), views = { live, quests, badges, check, dex: grid, bird, blank: quiet, mic: tuneView };
   $("clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   $("hud").classList.toggle("hears", ear.state !== "off");
   $("state").textContent = note || (ear.state === "off" || ear.state === "ask" ? (game.streak ? `${game.streak} day streak` : "") : "● Mic on");
@@ -105,7 +106,7 @@ function listen(sci) {
    On the glasses a middle pinch is Back: it steps the browser's history and never arrives as a key. So the live
    screen is the first history entry, the screens beside it share the second, and a bird is the third. With no
    entry left, Back leaves the app. */
-const depth = s => (s === "live" ? 0 : s === "bird" ? 2 : 1);
+const depth = s => (s === "live" ? 0 : s === "bird" || s === "mic" ? 2 : 1);
 let leaving = false, covered = false;                // on the way back; a celebration has its own entry, so Back only closes it
 function back(n = -1) { leaving = true; history.go(n); }
 function go(to) {
@@ -114,7 +115,7 @@ function go(to) {
   screen = to;
   history[d ? "pushState" : "replaceState"]({ screen, at }, "");
 }
-addEventListener("popstate", e => { leaving = false; stopClip(); if (covered) { covered = false; party = null; } screen = e.state?.screen || "live"; draw(); });
+addEventListener("popstate", e => { leaving = false; stopClip(); tuneStop(); if (covered) { covered = false; party = null; } screen = e.state?.screen || "live"; draw(); });
 history.replaceState(null, "");
 
 /* ---------------- wristband: swipes are arrow keys, index pinch is Enter. Escape is only for a desktop keyboard. ---------------- */
@@ -125,6 +126,9 @@ function key(k) {
     party = null;
   } else if (screen === "blank") {                   // anything brings the display back
     go("live");
+  } else if (screen === "mic") {
+    if (k === "Enter") tunePinch(draw);
+    else if ((k === "ArrowLeft" && !tuneBusy()) || k === "Escape") go("check");
   } else if (screen === "bird") {
     if (k === "Escape" || k === "ArrowUp") go("dex");
     else if (k === "ArrowRight") at++, stopClip();
@@ -145,6 +149,7 @@ function key(k) {
     else if (k === "ArrowRight") go(ORDER[i + 1]);
     else if (k === "ArrowDown" && screen === "live" && ear.state === "on") goBlank(), go("blank");
     else if (k === "Enter" && screen === "live") ear.state === "off" ? start() : stop();
+    else if (k === "Enter" && screen === "check") go("mic");
     else if (k === "Escape" && screen !== "live") go("live");
     else return false;                               // Back on the live screen exits the app
   }
@@ -153,5 +158,6 @@ function key(k) {
 }
 addEventListener("keydown", e => { if (key(e.key)) e.preventDefault(); });
 setInterval(() => { if (!document.hidden) { newDay(ear.local); draw(); } }, 1000);
+setInterval(() => { if (!document.hidden) tunePaint(); }, 50);
 setInterval(() => { if (!document.hidden && ear.state !== "off" && !party) drawScope("#ffcb05"); }, 50);
 newDay(ear.local); draw();
